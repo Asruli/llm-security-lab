@@ -1,6 +1,8 @@
-# Findings, Methods, and Evidence Index
+# Reference Tables: Measurements, Caveats, and Evidence Index
 
-This document is the detailed companion to [`README.md`](README.md). It states what was measured, how, and where the limits of each claim are.
+This document is the measurement reference companion to [`README.md`](README.md) and [`EXPLORATIONS.md`](EXPLORATIONS.md). The exploration narrative — chunking lab, rerank vs hybrid gate, prompts/agent/grader, native vs framework, early red-team — is in `EXPLORATIONS.md`; this file keeps the detailed tables, definitions, caveats, evidence filenames, and glossary.
+
+**Sections:** §1 native helpdesk (system, evaluation, early red-team, hardening, integrity) · §2 Project Zero (framework rebuild) · §3 chunking lab · §4 evidence index · §5 open items · §6 glossary. The red-team results in §1.3–1.4 are early and small-sample; they are not the main focus of the project.
 
 **Conventions.** “Native” = the Secure AI Helpdesk built from scratch. “PZ” = Project Zero, the mini-core rebuild on LangChain + LangGraph. “Era” = the model version in use. “Frozen” describes a test contract (attack matrix or measurement protocol) locked before use so it cannot be edited after seeing results — it does not mean the project is finished; work is ongoing. All findings describe a small lab (23 evaluation cases; 3–5 runs per attack cell), not statistically powered production evidence.
 

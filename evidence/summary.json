@@ -1,7 +1,7 @@
 {
   "schema": "llm-security-lab-public-summary-v1",
   "generated_on": "2026-12-24",
-  "project_status": "ongoing; \"frozen\" refers only to locked test contracts (attack matrix, measurement protocol), not a finished project",
+  "project_status": "ongoing exploration of an agentic RAG helpdesk (chunking, retrieval, prompts, agent loop, native vs framework); \"frozen\" refers only to locked test contracts, not a finished project",
   "sanitization": "Public extract. Model names are retained; provider names, API endpoints, credentials, local filesystem paths and human-review notes are removed.",
   "native_helpdesk": {
     "eval_final": {
@@ -360,5 +360,7 @@
       "chunking_lab/chunker.py"
     ],
     "note": "real excerpts; agent.py env var names replaced with generic placeholders, no credentials"
-  }
+  },
+  "exploration_doc": "EXPLORATIONS.md",
+  "focus": "exploration-first; early red-team results are preliminary and secondary"
 }
