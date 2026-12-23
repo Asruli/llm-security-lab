@@ -29,6 +29,19 @@ Every figure below is derived from saved artifacts. Definitions, cutoff `k`, too
 
 See [`FINDINGS.md`](FINDINGS.md) for the detailed findings, definitions, caveats, and the evidence index.
 
+## Timeline
+
+Dates come from the dated session log and artifact filenames — the GitHub upload date is only the publication date, not when the work was done.
+
+- **22 Sep 2026** — lab setup; helpdesk build begins.
+- **22 Oct 2026** — MCP server + native agent loop online; **28–30 Oct** first red-team practice (direct injection, poisoned retrieval, unbounded loop; minimax-m2.7 era).
+- **4–6 Nov 2026** — DeepSeek V4.1 Flash attack campaigns (naive vs hardened), gray-area manipulation smoke.
+- **10–13 Nov 2026** — gray-area case analysis; integrity incident found and all 23 evaluation cases re-graded by script (12 Nov).
+- **16 Nov 2026** — Project Zero attack matrix frozen; framework rebuild begins.
+- **21 Nov 2026** — measurement contract v1.0 frozen; full Project Zero evaluation and 23/23 human groundedness review.
+- **Nov–15 Dec 2026** — hands-on chunking lab (loader/splitter measurements).
+- **24 Dec 2026** — repository first published to GitHub; **work ongoing**.
+
 ## Method and integrity practices
 
 - **Definitions before numbers.** Every metric has a written definition and a fixed cutoff. Retrieval quality and answer quality are never merged; pre- and post-hardening results are not mixed; model eras are stated.
