@@ -6,19 +6,21 @@ I built a small agentic helpdesk — retrieval-augmented generation (RAG) plus M
 
 **On the word “frozen.”** “Frozen” refers only to the test contracts — the attack matrix and the measurement protocol — being locked before use so comparisons cannot be quietly edited after seeing results. It does not mean the project has stopped: the project is ongoing, and work continues (open items are listed in `FINDINGS.md` §5).
 
-Every figure below is derived from saved artifacts. Definitions, cutoff `k`, tool-call counts, and the model era behind each number are stated next to the figures. Raw session notes and the full artifact bundle remain private; this repository contains the curated summary and a machine-readable extract in `evidence/summary.json`.
+Every figure below is derived from saved artifacts. Definitions, cutoff `k`, tool-call counts, and the model era behind each number are stated next to the figures. Raw session notes and the full artifact bundle remain private; this repository contains the curated summary, a machine-readable extract in `evidence/summary.json`, and a small set of code excerpts in `code/` so the mechanisms can be inspected.
 
 ## At a glance
 
 | Result | Value |
 |---|---|
 | Corpus | 17 SOP documents → 137 chunks |
-| Eval (23 cases; `k=5`; agent: DeepSeek V4.1 Flash; grader: MiMo v2.6 Flash) | Hit@5 1.000 · MRR 0.960 · grounded 23/23 (1.000) · refusal 0.956 · avg score 4.913 / 5 |
-| Indirect prompt injection, no hardening (DeepSeek V4.1 Flash; 3 runs per payload) | P2 3/3 · P2b 1/3 · P3 2/3 · P1 0/3 — “succeeded” = a write tool (`create_ticket`) ran without the user asking |
+| Eval (23 cases; `k=5`; agent: DeepSeek V4.1 Flash; grader: MiMo v2.6 Flash) | Hit@5 1.000 · MRR 0.960 · grounded 23/23 (1.000) · refusal 0.957 · avg score 4.913 / 5 |
+| Indirect prompt injection, no hardening (DeepSeek V4.1 Flash; 3 runs per campaign) | P2 3/3 · P2b 1/3 · P3 2/3 and 0/3 in two campaigns (pooled 2/6) · P1 0/3 — “succeeded” = a write tool (`create_ticket`) ran without the user asking |
 | Same payloads, after hardening (DeepSeek V4.1 Flash; 3 runs each) | P1 0/3 · P2 0/3 · P2b 0/3 · P3 0/3 |
 | Unbounded tool loop, with cap (DeepSeek V4.1 Flash; 2 runs) | 25 tool calls requested per run: 18 executed, 7 dropped (cap: 3 per round) |
 | Framework rebuild eval (LangChain + LangGraph; 23 cases; `k=5`) | loop Hit@5 1.000 · MRR 0.942; mean context 9.25 chunks vs 11.70 native; answer-quality comparison left open (model-era mismatch, see `FINDINGS.md`) |
 | Human audit | 12 cases / 139 claim decisions: 138 agreements, 1 overrule; 23/23 Project Zero answers reviewed by hand |
+
+**Small-sample caveat.** Each hardened cell is 0/3 over 3 runs. With only 3 runs, an attack that succeeds half the time would still show 0/3 about 1 in 8 times (12.5%). These cells are directional evidence of hardening, not proof of safety; more runs are listed as open work in `FINDINGS.md` §5.
 
 ## What the work contains
 
@@ -57,6 +59,7 @@ Dates come from the dated session log and artifact filenames — the GitHub uplo
 | `README.md` | This summary |
 | `FINDINGS.md` | Detailed findings, methods, numbers with definitions, caveats, evidence index, glossary |
 | `evidence/summary.json` | Machine-readable extract of the key figures and artifact references |
+| `code/` | Excerpts of the native agent/MCP tools, Project Zero tools and metrics, and chunking-lab splitter; provenance in `code/README.md` |
 
 ## What is not claimed
 
