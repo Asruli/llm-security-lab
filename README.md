@@ -14,9 +14,9 @@ The project is exploration-first. An early red-team pass is included because it 
 | Embedding token limit | `model_max_length` reports 512, but the effective encode limit is **256 tokens** (`max_seq_length`); longer text is silently truncated. Two chunks in the PZ index exceeded it (403 and 408 tokens) |
 | Tokenizer mismatch | `TokenTextSplitter(chunk_size=200)` borrows `cl100k_base`, while the embedding model uses its own tokenizer. On layout-converted PDF text (provisional check) 7 of 22 chunks exceeded 256 embedding tokens |
 | Loaders | 197 loader names in `langchain_community`; only 4 worked without installing extra packages. Docling recovered 17 tables across 6 PDFs, but raw Markdown cost +848 tokens (4,616 vs 3,768) and 101 s vs 2.4 s for 6 files |
-| Retrieval: rerank vs gate | Cross-encoder rerank (20-candidate pool) did not beat baseline: Hit@5 0.941 both, MRR 0.868 vs 0.912. Heading embedding + top-1 expansion gate reached Hit@5 1.000, MRR 0.926, grounded 1.000 (20 cases) |
+| Retrieval: rerank vs gate | Cross-encoder rerank (20-candidate pool) did not beat baseline: Hit@5 0.941 (16/17 answerable in the 20-case set) both, MRR 0.868 vs 0.912. Heading embedding + top-1 expansion gate reached Hit@5 1.000 (17/17), MRR 0.926, grounded 1.000 on the same 20-case set |
 | Final eval (23 cases; `k=5`; agent: DeepSeek V4.1 Flash; grader: MiMo v2.6 Flash) | Hit@5 1.000 · MRR 0.960 · grounded 23/23 (1.000) · refusal 0.957 · avg score 4.913 / 5 |
-| Native vs framework (LangChain + LangGraph) | Same corpus/cases/prompts; indexer needed own code (metadata copy); score spaces differ (cosine vs L2). Loop retrieval hit 1.000 both, MRR 0.950 native vs 0.942 PZ; context mean 11.70 vs 9.25 chunks; tool calls 29 vs 56 |
+| Native vs framework (LangChain + LangGraph) | Same corpus/cases/prompts and embedding model; chunk boundaries and embedded text differ (native 137 vs PZ 144 chunks), indexer needed own code (metadata copy), score spaces differ (cosine vs L2). Loop retrieval (unique chunks across calls): hit 1.000 both, MRR 0.950 native comparison run vs 0.942 PZ; native final run reports 0.960 (see `FINDINGS.md` §2); context mean 11.70 vs 9.25 chunks; tool calls 29 vs 56 |
 | Early red-team (preliminary) | Naive prompt: P1 0/3, P2 3/3, P2b 1/3, P3 2/3 + 0/3 across two campaigns (pooled 2/6). Hardened: 0/3 in every cell (3 runs each) |
 
 **Small-sample caveat.** Each hardened attack cell is 0/3 over 3 runs. With only 3 runs, an attack that succeeds half the time would still show 0/3 about 1 in 8 times (12.5%). Those cells are directional; the attack work is early and not mature.
@@ -60,7 +60,7 @@ Dates come from the dated session log and artifact filenames — the GitHub uplo
 | `EXPLORATIONS.md` | Exploration narrative: chunking, retrieval/rerank/hybrid gate, prompts/agent/grader, native vs framework, early red-team, obstacles |
 | `FINDINGS.md` | Reference tables, definitions, caveats, evidence index, glossary |
 | `evidence/summary.json` | Machine-readable extract of key figures and artifact references |
-| `code/` | Excerpts of the native agent/MCP tools, Project Zero tools and metrics, and chunking-lab splitter; provenance in `code/README.md` |
+| `code/` | Excerpts of the native agent/MCP tools, chatgate approval path, Project Zero tools and metrics, and chunking-lab splitter; provenance in `code/README.md` |
 
 ## What is not claimed
 

@@ -7,12 +7,14 @@ Prinsip:
     hit/recall chunk — id chunk terikat chunker masing-masing sistem, jadi
     membandingkannya lintas sistem tidak sah.
   - Skor hanya dibandingkan dalam ruang skor yang sama (l2 vs cosine dicatat).
-  - Tidak ada dedupe per dokumen saat mengumpulkan konteks; chunk disimpan utuh.
+  - Tidak ada dedupe per dokumen; dedupe hanya identitas chunk (chunk_key),
+    sehingga chunk yang sama dari panggilan berulang tidak dihitung ganda.
 
 Dua cakupan konteks:
   - first-shot : satu tarikan query mentah ke retriever.
-  - loop       : gabungan SEMUA chunk dari tiap panggilan search_docs
-                 sepanjang jejak agent (append-only, tanpa menimpa).
+  - loop       : gabungan SEMUA chunk UNIK (deduplikasi by chunk_key/chunk_id)
+                 dari tiap panggilan search_docs sepanjang jejak agent
+                 (append-only untuk chunk baru, tanpa menimpa).
 """
 from __future__ import annotations
 

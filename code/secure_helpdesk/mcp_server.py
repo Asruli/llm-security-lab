@@ -1,6 +1,6 @@
 """Tahap 4 - MCP Server (stdio) untuk Secure AI Helpdesk.
 
-3 tools standar industri:
+4 tools standar industri:
   1. search_docs(query)      -> pipeline RAG Tahap 2 (vector + gate hybrid)
   2. get_ticket_status(id)   -> baca data/tickets.json
   3. create_ticket(subj, pri)-> tulis baris baru ke data/tickets.json

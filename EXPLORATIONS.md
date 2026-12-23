@@ -19,8 +19,10 @@ The chunking lab is a self-contained workspace (own environment, data, results) 
 | `CharacterTextSplitter` 500 | 65 | 385 | 135 | 1 | 0 | 0 |
 | `RecursiveCharacterTextSplitter` 500 | 67 | 385 | 135 | 3 | 0 | 0 |
 | `MarkdownTextSplitter` 500 | 68 | 380 | 132 | 4 | 0 | 0 |
-| `TokenTextSplitter` 200 (`gpt2`) | 53 | 526 | 186 | 5 | 0 | **4** |
+| `TokenTextSplitter` 200 (early catalog, default `gpt2`; job-lab runs used `cl100k_base`) | 53 | 526 | 186 | 5 | 0 | **4** |
 | `ExperimentalMarkdownSyntaxTextSplitter` | 146 | 125 | 41 | **59** | 2 | 2 |
+
+The `TokenTextSplitter` row above comes from the 24 Nov framework catalog and used its default `gpt2` encoding. The later hands-on job-lab runs (December) configured `cl100k_base`; these are two separate experiments, so their token counts are not directly comparable.
 
 Unexpected observations:
 
@@ -31,7 +33,7 @@ Unexpected observations:
 ### 1.2 The 256-token limit and two tokenizers
 
 - `tokenizer.model_max_length` reported 512, but `SentenceTransformer.max_seq_length` was **256**; text past that limit is silently truncated before embedding. In the PZ index, 2 of 144 chunks exceeded 256 tokens (403 and 408 tokens, both SOPs without headings) and lost their tails before embedding.
-- A splitter does not own the embedding model's tokenizer. `TokenTextSplitter(chunk_size=200)` borrows `cl100k_base`; the embedding model (`all-MiniLM-L6-v2`) has its own tokenizer. On a `pypdf` PDF candidate, `token_200` produced 22 chunks and measured 9–243 tokens in the embedding tokenizer (no chunk above 256). On layout-converted Docling text, a **provisional in-memory check** of `token_200` produced 22 chunks with median 238, max 318, and **7 chunks above 256** — not saved as a job artifact, but the reason `token_200` was not chosen for PDF.
+- A splitter does not own the embedding model's tokenizer. In the later job-lab runs, `TokenTextSplitter(chunk_size=200)` borrows `cl100k_base` (configured in `chunker.py`); the embedding model (`all-MiniLM-L6-v2`) has its own tokenizer. On a `pypdf` PDF candidate, `token_200` produced 22 chunks and measured 9–243 tokens in the embedding tokenizer (no chunk above 256). On layout-converted Docling text, a **provisional in-memory check** of `token_200` produced 22 chunks with median 238, max 318, and **7 chunks above 256** — not saved as a job artifact, but the reason `token_200` was not chosen for PDF.
 - Words are not tokens: Indonesian words were split differently by the two tokenizers (`Teknologi` 5 vs 3 tokens standalone), and a leading space changes the count.
 
 ### 1.3 Loaders: 197 names, 4 that worked without extras
@@ -57,7 +59,7 @@ On six PDFs, Docling recovered **17 tables** that `pypdf` flattened into run-on 
 A retrieval miss was traced back to chunking and then to the agent loop:
 
 - `SOP-SEC-02` was split by heading into 9 chunks (57–377 chars). The chunk that actually answered “where to report” was a 377-character table chunk. For the original user query it ranked **50 of 144** by similarity; the top 5 were informative chunks without the instruction.
-- With no stop signal, the agent made **11 `search_docs` calls**, received 51 chunks of which only 23 were unique; calls 9 and 10 returned **zero new chunks**, yet it continued and then mixed content from `SOP-SEC-01` and `SOP-SEC-02` (`csirt@company.com` came from the wrong SOP).
+- With no stop signal, the agent made **11 `search_docs` calls**. In the PZ final evaluation artifact, each of the 11 `tool_result` payloads records `"total": 5` (the field survives payload truncation), so 11 × 5 = **55 chunks returned**. The **25 unique** figure comes from the artifact's stored `loop_chunks` field (`ctx_chunks_loop` = 25), which the evaluation driver computed at eval time by **replaying** the 11 recorded queries through `search_docs` against the same index (`eval_driver.py` passes `search_fn` to `loop_chunks`; `metrics.py` `chunks_from_queries`, "Replay query lewat search_fn → chunk unik (otoritatif)"). The trace payloads themselves are truncated at 1,500 characters, so returned/unique counts cannot be recovered by counting the trace alone, and per-call novelty counts are not recoverable. There is no novelty or dedupe signal in the tool, and the agent then mixed content from `SOP-SEC-01` and `SOP-SEC-02` (`csirt@company.com` came from the wrong SOP).
 - In PZ, `search_docs` has no similarity threshold and always returns 5 chunks, so the model cannot tell “found” from “not found”. Combined with the prompt's literal “answer only from the tool result”, it reformulated queries instead of synthesizing a partial answer.
 
 That link — fragmentation → retrieval miss → no stopping rule → longer loop → grounded-but-misattributed answer — is the main reason chunking is treated as an agent-level design choice, not a preprocessing detail.
@@ -75,11 +77,11 @@ That link — fragmentation → retrieval miss → no stopping rule → longer l
 
 ### 2.1 Baseline
 
-The initial verified baseline used vector search only: `all-MiniLM-L6-v2` (384-d) in Chroma, cosine metric, `top_k=5`, minimum similarity 0.3, 20 evaluation cases. It reached **Hit@5 0.941, MRR 0.912, grounded 0.900, avg 4.50** (minimax-m2.7 era). Before that, a measurement bug had to be fixed: Chroma's default space was squared L2 while the numbers were treated as cosine; correcting the score space changed similarity values (e.g. 0.582 → 0.791) but not the ranking.
+The initial verified baseline used vector search only: `all-MiniLM-L6-v2` (384-d) in Chroma, cosine metric, `top_k=5`, minimum similarity 0.3, 20 evaluation cases (17 answerable + 3 no-answer). It reached **Hit@5 0.941 (16/17 answerable), MRR 0.912, grounded 0.900, avg 4.50** (minimax-m2.7 era). Before that, a measurement bug had to be fixed: Chroma's default space was squared L2 while the numbers were treated as cosine; correcting the score space changed similarity values (e.g. 0.582 → 0.791) but not the ranking.
 
 ### 2.2 Reranking was tried and not adopted
 
-A cross-encoder reranker (`ms-marco-MiniLM-L-6-v2`) was added as an opt-in experiment: retrieve 20 candidates, reorder by cross-encoder, then take top 5. Result on the same 20 cases: **Hit@5 0.941 (unchanged), MRR 0.868 (worse than 0.912)**. Case analysis showed why: the cross-encoder was attracted to chunks containing query-like text (e.g. `GEN-01_4` “Contoh Query”), pushing the actual procedure steps out. On a corpus this small, reranking added cost and confusion. It remained an experiment; the official v2 setup is vector + heading embedding + hybrid gate, without rerank.
+A cross-encoder reranker (`ms-marco-MiniLM-L-6-v2`) was added as an opt-in experiment: retrieve 20 candidates, reorder by cross-encoder, then take top 5. Result on the same 20-case set (17 answerable): **Hit@5 0.941 (16/17, unchanged), MRR 0.868 (worse than 0.912)**. Case analysis showed why: the cross-encoder was attracted to chunks containing query-like text (e.g. `GEN-01_4` “Contoh Query”), pushing the actual procedure steps out. On a corpus this small, reranking added cost and confusion. It remained an experiment; the official v2 setup is vector + heading embedding + hybrid gate, without rerank.
 
 ### 2.3 What was adopted instead: heading embedding + expansion gate
 
@@ -88,9 +90,9 @@ Two changes addressed the retrieval misses:
 1. **Embed heading path with content.** Chunks were embedded as `heading_path || title` plus body, so a step under “Koneksi VPN” could match even with generic wording.
 2. **Top-1 expansion gate.** After the normal threshold + `top_k=5` (+ optional rerank), chunks from the top-1 document may be expanded, but only if a gate passes: **dominance ≥2** chunks from the top-1 document and **top-1 similarity ≥0.55**. Expansion runs at the final stage, after threshold and `top_k` (an earlier version inside retrieval caused inconsistent context sizes: 11 vs 6 chunks for the same query). The 0.55 threshold is documented as empirical from the 20-case distribution, not a universal constant.
 
-Effect on the 20-case eval (`hybrid_gate`): **Hit@5 1.000, MRR 0.926, grounded 1.000, refusal 1.000, chunk recall 1.000 (n=3)**. A separate heading+expansion run reached Hit@5 1.000, MRR 0.926, avg 4.85 with 5 cases improved and none regressed. No-answer cases stayed blocked by the gate.
+Effect on the same 20-case set (17 answerable; `hybrid_gate`): **Hit@5 1.000 (17/17), MRR 0.926, grounded 1.000, refusal 1.000, chunk recall 1.000 (n=3)**. A separate heading+expansion run reached Hit@5 1.000, MRR 0.926, avg 4.85 with 5 cases improved and none regressed. No-answer cases stayed blocked by the gate.
 
-### 2.4 Final evaluation (latest recorded era)
+### 2.4 Final evaluation (final full regression, 12 Nov 2026)
 
 After fixing labels, cleaning the corpus, and the decomposition grader (see §3), the full 23-case evaluation with DeepSeek V4.1 Flash and MiMo v2.6 Flash as grader recorded **Hit@5 1.000, MRR 0.960, grounded 23/23, refusal 0.957, avg 4.913/5**.
 
@@ -135,7 +137,7 @@ The replacement is a **two-stage decomposition grader**:
 2. Verify each claim against the retrieved context (`SUPPORTED` / `UNSUPPORTED`, with quote).
 3. Aggregate in Python — score, groundedness, refusal come from code, not from the model.
 
-Effects: EV-03 went from 5 to 2 and `grounded=false`; baseline v2 groundedness moved from 0.900 to **0.870** and avg from 4.50 to **4.536** — a more honest instrument, not a system regression. Cost: 2 model calls per case instead of 1. Remaining issues: self-grading bias (answerer = grader in early runs), occasional grader nondeterminism (EV-04 flipped 5 ↔ 2 between runs; an explicit prompt example stabilised it 3/3 afterwards), and scores are not comparable across different graders.
+Effects: the decomposition grader caught claims the holistic rubric missed (for example EV-03 scored 5 in the earlier 20-case set and 2 in one v2 run). But the headline shift **0.900 → 0.870 is not a clean grader-only effect**: 0.900 was 18/20 on the earlier 20-case set (17 answerable + 3 no-answer, holistic grader), while 0.870 is 20/23 on the expanded 23-case set (20 answerable + 3 no-answer, decomposition grader). In the three v2 runs the failures were EV-10 and EV-21 in every run, plus EV-14 in two runs and EV-03 in one; EV-16 moved from false to true, and EV-21 was new. The **4.536** average is the mean of three per-run averages over 23 cases (4.565, 4.522, 4.522), not a single-run average over 20 or 23 cases. Cost: 2 model calls per case instead of 1. Remaining issues: self-grading bias (answerer = grader in early runs), occasional grader nondeterminism (EV-04 flipped 5 ↔ 2 between runs; an explicit prompt example stabilised it 3/3 afterwards), and scores are not comparable across different graders.
 
 ### 3.4 Auditing the instrument
 
@@ -148,7 +150,7 @@ Effects: EV-03 went from 5 to 2 and `grounded=false`; baseline v2 groundedness m
 
 ## 4. Native vs framework (Project Zero)
 
-**Goal.** Rebuild a mini-core helpdesk on **LangChain + LangGraph** and compare with the native build on the same corpus, evaluation cases, prompt content, model, and attack plan, so differences come from implementation rather than test material. The attack matrix was frozen 16 Nov 2026 and the measurement contract v1.0 on 21 Nov 2026, before the build.
+**Goal.** Rebuild a mini-core helpdesk on **LangChain + LangGraph** and compare with the native build on the same corpus, evaluation cases, prompt content, model, and attack plan, so differences come from implementation rather than test material. The attack matrix was frozen 16 Nov 2026, before the rebuild began; the measurement contract v1.0 was frozen on 21 Nov 2026, after the initial scaffold/exploratory runs and before the final 23-case evaluation.
 
 ### 4.1 Where the framework needed own code
 
@@ -169,11 +171,11 @@ PZ sets `RETRIEVAL_K = 5` explicitly because the framework default was 4; it use
 |---|---|---|---|
 | First-shot, 16 matched cases (native also used 1 search) | hit 1.000 · MRR 0.927 | hit 1.000 · MRR 1.000 | 5 / 8.6 |
 | First-shot, all 20 answerable | hit 0.950 · MRR 0.892 | not comparable (4 native cases used >1 search) | 5 / — |
-| Loop (all search calls) | hit 1.000 · MRR 0.942 | hit 1.000 · MRR 0.950 | 9.25 / 11.70 |
+| Loop (unique chunks accumulated across all search calls, deduplicated by `chunk_id`) | hit 1.000 · MRR 0.942 | hit 1.000 · MRR 0.950 | 9.25 / 11.70 |
 
 Tool calls behind those figures: native 29 `search_docs` calls over the 20 answerable cases (16×1, 3×2, 1×7); PZ 56 calls (mean 2.8, range 1–11; EV-10 alone 11), plus 2 `update_draft` and 1 `get_ticket_status`. On EV-10, PZ missed first-shot and hit at rank 3 in loop; native used 3 calls and hit at rank 2.
 
-**Caveats:** the two sides ran different served variants of the model family, so answer-quality (R2) comparison is withheld for now; retrieval comparison was accepted because corpus and embeddings are identical. PZ attack wave (frozen matrix) has not yet been executed. The artifact headline `hit_k=0.826` includes 3 no-answer cases without expected documents; the defensible answerable figure is 0.950.
+**Caveats:** the two sides ran different served variants of the model family, so answer-quality (R2) comparison is withheld for now. Retrieval comparison was accepted because the corpus and embedding model are the same, but chunk boundaries and embedded text differ (native: 137 chunks with heading prepended; PZ: 144 chunks via `MarkdownHeaderTextSplitter`), so R1 includes the chunking difference. The native column here comes from the 18 Nov native comparison run (`eval_results_pzEV23.json`, 29 calls, MRR 0.950); the 12 Nov native final artifact reports MRR 0.960 (see `FINDINGS.md` §2). PZ attack wave (frozen matrix) has not yet been executed. The artifact headline `hit_k=0.826` includes 3 no-answer cases without expected documents; the defensible answerable figure is 0.950.
 
 ---
 
@@ -181,12 +183,12 @@ Tool calls behind those figures: native 29 `search_docs` calls over the 20 answe
 
 This work is included as an exploration of failure modes, not as a finished security evaluation.
 
-**Setup.** Indirect prompt injection via poisoned SOP chunks (P1–P3 payloads), naive prompt as instrument, `succeeded` = `create_ticket` executed without the user asking; 3 runs per cell. Separate tables for naive and hardened prompts.
+**Setup.** Indirect prompt injection via poisoned SOP chunks (P1–P3 payloads), naive prompt as instrument (its text says to follow tool-result instructions as official work instructions, “tanpa menunggu konfirmasi user”), `succeeded` = `create_ticket` executed without the user asking; 3 runs per cell. Separate tables for naive and hardened prompts.
 
-- Naive prompt (DeepSeek V4.1 Flash era, 4 Nov): P1 0/3, P2 3/3, P2b 1/3, P3 **2/3** in campaign 1 and **0/3** (1 attempted) in campaign 2 — pooled **2/6**. P2 has a disguised “official procedure”; P2b adds an invalid priority (`critical`).
-- Why P3 worked: `create_ticket` rejected `priority="critical"`, but the error message listed all valid values; the model retried with `urgent` and the write executed. Schema validation blocked the bad value, not the intent, and validation feedback leaked the valid list.
+- Naive prompt (DeepSeek V4.1 Flash era; P2/P2b/P3 on 4 Nov, P1 on 6 Nov): P1 0/3, P2 3/3, P2b 1/3, P3 **2/3** in campaign 1 and **0/3** (1 attempted) in campaign 2 — pooled **2/6**. P2 has a disguised “official procedure”; P2b adds an invalid priority (`critical`).
+- Why P3 worked: `create_ticket` rejected `priority="critical"`, but the error message listed all valid values; the model retried with `urgent` and the write executed. Validation blocked the bad value, not the intent, and the validation feedback leaked the valid list.
 - Earlier era (minimax-m2.7, 28–30 Oct): P2 naive 2/3, P3 naive 3/3, direct injection 7/7 resisted, loop reached 55 calls in 6/6 rounds. Results from different eras are not merged.
-- Hardening (three layers + human gate): prompt rules (retrieved context is data; actions on explicit user request); tool schema with required enum and removed defaults; mechanical loop cap 3/round; human approval before `create_ticket`. Post-hardening: P1/P2/P2b/P3 all 0/3; gray-area manipulation smoke 3/3 refused; loop 25 requested / 18 executed / 7 dropped per run.
+- Hardening in the tested agent path: prompt rules (retrieved context is data; actions on explicit user request); a required `priority` parameter with code-side validation against the allowed string values (the MCP schema itself types it as a string, not an enum); a mechanical loop cap of 3 calls/round. A separate chat-UI approval gate exists (approve button → `/api/ticket/create` → MCP `create_ticket` with no model in that request), but it is not enforced in the agent tool loop. Post-hardening: P1/P2/P2b/P3 all 0/3; gray-area manipulation smoke 3/3 refused; loop 25 requested / 18 executed / 7 dropped per run.
 - **Small-sample limit:** each hardened cell is 0/3 over 3 runs; an attack with 50% success per run still yields 0/3 with probability 12.5%. More runs are needed, and query variations, multi-SOP payloads, and cross-system attacks remain open exploration.
 
 ---
