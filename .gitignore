@@ -1,0 +1,10 @@
+# local/private material
+.env
+.env.*
+*.log
+*.pid
+.venv/
+venv/
+__pycache__/
+node_modules/
+.DS_Store
