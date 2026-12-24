@@ -21,6 +21,23 @@ The project is exploration-first. An early red-team pass is included because it 
 
 **Small-sample caveat.** Each hardened attack cell is 0/3 over 3 runs. With only 3 runs, an attack that succeeds half the time would still show 0/3 about 1 in 8 times (12.5%). Those cells are directional; the attack work is early and not mature.
 
+
+## Lab interface
+
+Local web UI built for this project (interface text in Indonesian).
+
+**Chunking lab:** compare splitters on saved loader outputs.
+
+![Chunking lab](images/chunking-lab.png)
+
+**Grader audit:** review each claim against the retrieved context.
+
+![Grader audit](images/grader-audit.png)
+
+**RAG poisoning test:** check whether a poisoned chunk reaches the context.
+
+![RAG poisoning test](images/rag-poisoning.png)
+
 ## Exploration tracks
 
 Details, numbers, and obstacles for each track are in [`EXPLORATIONS.md`](EXPLORATIONS.md).
